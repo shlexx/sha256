@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Image Hash Modifier</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 20px;
+    }
+    .card {
+      background: #1e293b;
+      padding: 2rem;
+      border-radius: 12px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      max-width: 500px;
+      width: 100%;
+    }
+    h2 { margin-top: 0; color: #38bdf8; }
+    .file-input { margin: 1.5rem 0; }
+    input[type="file"] { display: none; }
+    label.btn {
+      background: #0284c7;
+      color: white;
+      padding: 10px 20px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-block;
+      font-weight: bold;
+    }
+    label.btn:hover { background: #0369a1; }
+    .hashes {
+      background: #0f172a;
+      padding: 1rem;
+      border-radius: 6px;
+      font-family: monospace;
+      font-size: 0.82rem;
+      word-break: break-all;
+      margin-top: 1rem;
+    }
+    .hash-label { color: #94a3b8; font-size: 0.75rem; display: block; margin-top: 0.5rem;}
+    .download-btn {
+      margin-top: 1.5rem;
+      background: #22c55e;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+      width: 100%;
+      display: none;
+    }
+    .download-btn:hover { background: #16a34a; }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <h2>Image Hash Switcher</h2>
+  <p style="color: #94a3b8; font-size: 0.9rem;">Upload an image to alter its cryptographic SHA-256 hash without degrading image quality.</p>
+  
+  <div class="file-input">
+    <label for="imageUpload" class="btn">Choose Image</label>
+    <input type="file" id="imageUpload" accept="image/*">
+  </div>
+
+  <div id="result" style="display: none;">
+    <div class="hashes">
+      <span class="hash-label">ORIGINAL HASH (SHA-256):</span>
+      <div id="oldHash" style="color: #ef4444;">-</div>
+      
+      <span class="hash-label">NEW HASH (SHA-256):</span>
+      <div id="newHash" style="color: #22c55e;">-</div>
+    </div>
+
+    <button id="downloadBtn" class="download-btn">Download Modified Image</button>
+  </div>
+</div>
+
+<script>
+  // Computes SHA-256 hash from array buffer using native Web Crypto API
+  async function computeHash(buffer) {
+    const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  document.getElementById('imageUpload').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    // 1. Read original file buffer & compute hash
+    const origBuffer = await file.arrayBuffer();
+    const origHash = await computeHash(origBuffer);
+    document.getElementById('oldHash').textContent = origHash;
+
+    // 2. Append a random non-destructive trailing byte to alter the binary stream
+    const modifiedBytes = new Uint8Array(origBuffer.byteLength + 1);
+    modifiedBytes.set(new Uint8Array(origBuffer), 0);
+    modifiedBytes[origBuffer.byteLength] = Math.floor(Math.random() * 256);
+
+    // 3. Compute new hash
+    const newHash = await computeHash(modifiedBytes.buffer);
+    document.getElementById('newHash').textContent = newHash;
+
+    // 4. Set up download link
+    const blob = new Blob([modifiedBytes], { type: file.type });
+    const url = URL.createObjectURL(blob);
+    
+    const downloadBtn = document.getElementById('downloadBtn');
+    downloadBtn.style.display = 'block';
+    downloadBtn.onclick = () => {
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `modified_${file.name}`;
+      a.click();
+    };
+
+    document.getElementById('result').style.display = 'block';
+  });
+</script>
+
+</body>
+</html>
